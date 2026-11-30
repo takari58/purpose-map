@@ -272,7 +272,7 @@ goals.forEach(goal => {
         targetSpot &&
         goal.name === targetSpot
     ){
-        selected=goal;
+        selected = goal;
         setTimeout(()=>{
             map.setView([goal.lat,goal.lng],18);
             marker.openPopup();

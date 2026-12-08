@@ -172,6 +172,13 @@ header h1 {
     background: transparent;
     border: none;
 }
+.current-arrow{
+    font-size: 30px;
+    line-height:30px;
+    width:30px;
+    height:30px;
+    text-align: center;
+}
 .current-location {
     width: 22px;
     height: 22px;
@@ -180,19 +187,9 @@ header h1 {
     border-radius: 50%;
     box-shadow:
         0 0 0 7px
-        rgba(
-            33,
-            150,
-            243,
-            0.25
-        ),
+        rgba(33,150,243, 0.25),
         0 2px 7px
-        rgba(
-            0,
-            0,
-            0,
-            0.4
-        );
+        rgba( 0,0, 0,0.4);
 }
 .leaflet-popup-content {
     margin: 14px;
@@ -257,6 +254,33 @@ header h1 {
     cursor: pointer;
     transition:
         all 0.2s ease;
+}#compassButton{
+    position:absolute;
+    right:75px;
+    bottom:25px;
+    width:50px;
+    height:50px;
+    border:none;
+    border-radius:50%;
+    background:white;
+    z-index:1000;
+    font-size:24px;
+    box-shadow:
+        0 3px 10px rgba(0,0,0,.3);
+}
+#layerButton{
+    position:absolute;
+    right:135px;
+    bottom:25px;
+    width:50px;
+    height:50px;
+    border:none;
+    border-radius:50%;
+    background:white;
+    z-index:1000;
+    font-size:24px;
+    box-shadow:
+        0 3px 10px rgba(0,0,0,.3);
 }
 #locationButton:hover {
     transform: scale(1.05);
@@ -264,17 +288,24 @@ header h1 {
 #locationButton:active {
     transform: scale(0.92);
 }
+#compassButton:hover {
+    transform: scale(1.05);
+}
+#compassButton:active {
+    transform: scale(0.92);
+}
+#layerButton:hover {
+    transform: scale(1.05);
+}
+#layerButton:active {
+    transform: scale(0.92);
+}
 #legend {
     position: absolute;
     left: 12px;
     bottom: 20px;
     z-index: 999;
-    background: rgba(
-        255,
-        255,
-        255,
-        0.95
-    );
+    background: rgba(255,255,255,0.95);
     padding: 10px;
     border-radius: 10px;
     box-shadow:
@@ -303,7 +334,7 @@ header h1 {
     font-size: 13px;
 }
 .legend-icon.tourist {
-    background: #f39c12;
+    background: #e85c00;
 }
 .legend-icon.temple {
     background: #8e44ad;
@@ -353,6 +384,7 @@ header h1 {
         gap: 25px;
         font-size: 15px;
     }
+    /*
     #map {
         height:
             calc(
@@ -366,6 +398,7 @@ header h1 {
         height: 48px;
         line-height: 48px;
     }
+    */
     #legend {
         left: 10px;
         bottom: 75px;

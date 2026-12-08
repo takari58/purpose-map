@@ -1,31 +1,95 @@
+console.log("leaflet =",L);
+console.log("Bearing =",L.Map.prototype.setBearing);
 const map = L.map("map",{
-        maxZoom:19,
-        minZoom:5
-})
+        maxZoom:18,
+        minZoom:5,
+        rotate:true,
+        touchRotate:true,
+        bearing:0
+});
+
+let currentMarker = null;
+let routeLine = null;
+let routeOutline = null;
+let watchId = null;
+let selectedGoal = null;
+let currentPosition = null;
+
+let inCompassMode = false;
+
+const markers = [];
+
+console.log(map);
+//map.touchRotate.enable();
+if (
+    map.touchRotate &&
+    typeof map.touchRotate.enable === "function"
+) {
+    map.touchRotate.enable();
+} else {
+    console.warn("touchRotateプラグインが読み込まれていません");
+}
+
+map.on("zoomend rotate",() => {
+    map.invalidateSize();
+});
+
+console.log("touchRotate =",map.touchRotate);
+
 //初期位置を現在地に
 navigator.geolocation.getCurrentPosition(
     function(position) {
-
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
-
         map.setView([lat, lng], 18);
-
-        updateCurrentMarker(
-            lat,
-            lng,
-            position.coords.accuracy
-        );
+        updateCurrentMarker(lat,lng,position.coords.accuracy);
     }
 );
 
+const osmLayer =
 L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
         attribution: "© OpenStreetMap contributors",
         maxZoom:19
     }
-).addTo(map);
+);
+const photoLayer =
+L.tileLayer(
+    "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
+    {
+        attribution: "国土地理院",
+        maxZoom:18
+    }
+);
+
+photoLayer.addTo(map);
+
+let isPhotoMode = true;
+document
+.getElementById("layerButton")
+.addEventListener(
+    "click",
+    function(){
+        if(isPhotoMode){
+            map.removeLayer(photoLayer);
+            osmLayer.addTo(map);
+            this.textContent = "🛰️";
+        }else{
+            map.removeLayer(osmLayer);
+            photoLayer.addTo(map);
+            this.textContent = "🗺️";
+        }
+        isPhotoMode = !isPhotoMode;
+        if(selectedGoal && currentPosition){
+            showRoute(
+                currentPosition.lat,
+                currentPosition.lng,
+                selectedGoal
+            );
+        }
+    }
+);
 
 const params =
     new URLSearchParams(
@@ -223,21 +287,10 @@ const goals = [
 
 const categoryColors = {
     "観光": "#f39c12",
-    //"神社・寺": "#8e44ad",
     "グルメ": "#e74c3c",
     "交通": "#3498db",
     "公共施設": "#27ae60",
-    //"温泉": "#00a8cc"
-
 };
-
-let currentMarker = null;
-let routeLine = null;
-let watchId = null;
-let selectedGoal = null;
-let currentPosition = null;
-
-const markers = [];
 
 // カスタムアイコンを作成
 function createIcon(goal) {
@@ -272,10 +325,12 @@ goals.forEach(goal => {
         targetSpot &&
         goal.name === targetSpot
     ){
-        selected = goal;
+        selectedGoal = goal;
         setTimeout(()=>{
             map.setView([goal.lat,goal.lng],18);
             marker.openPopup();
+            //目的地までの道案内
+            //startNavigation(goal);
         },500);
     }
     
@@ -376,6 +431,13 @@ function startNavigation(goal) {
                 myLng,
                 accuracy
             );
+            if(inCompassMode){
+                map.setView(
+                    [myLat,myLng],
+                    map.getZoom(),
+                    {animate:false}
+                );
+            }
             if (selectedGoal) {
                 showRoute(
                     myLat,
@@ -421,11 +483,13 @@ function updateCurrentMarker(lat,lng,accuracy) {
     const currentIcon = L.divIcon({
         className: "current-marker",
         html: `
-            <div class="current-location">
+            <div id = "arrow"
+                class = "current-arrow">
+                ⬆️
             </div>
         `,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        iconSize: [30,30],
+        iconAnchor: [16,16]
     });
 
     // 初回
@@ -461,10 +525,8 @@ async function showRoute(
     try {
         const response =
             await fetch(url);
-
         const data =
             await response.json();
-
         // ルートが存在しない
         if (
             !data.routes ||
@@ -487,12 +549,14 @@ async function showRoute(
 
         const route =
             data.routes[0];
-
         // 古いルートを削除
         if (routeLine) {
             map.removeLayer(routeLine);
         }
-
+        if(routeOutline){
+            map.removeLayer(routeOutline);
+            routeOutline = null;
+        }
         // GeoJSON → Leaflet形式
         const latlngs =
             route.geometry.coordinates.map(
@@ -503,15 +567,33 @@ async function showRoute(
             );
 
         // 新しいルート
+        const routeColor =
+        isPhotoMode
+        ?"#ff00ff"
+        :"#1976d2";
+
+        routeOutline = L.polyline(
+        latlngs,
+        {
+            color:"#ffffff",
+            weight:14,
+            opacity:1,
+            linecap:"round",
+            linejoin:"round",
+            interactive:false
+        }
+        ).addTo(map);
+
         routeLine = L.polyline(
-            latlngs,
-            {
-                color: "#1976d2",
-                weight: 7,
-                opacity: 0.85,
-                lineCap: "round",
-                lineJoin: "round"
-            }
+        latlngs,
+        {
+            color: routeColor,
+            weight: 8,
+            opacity: 1,
+            lineCap: "round",
+            linejoin: "round",
+            interactive:false
+        }
         ).addTo(map);
 
         // 距離
@@ -655,63 +737,151 @@ categoryButtons.forEach(button => {
 });
 
 document
-    .getElementById("locationButton")
-    .addEventListener(
-        "click",
-        function() {
+.getElementById("locationButton")
+.addEventListener(
+    "click",
+    function() {
+        // 現在地がすでに取得できている
+        if (currentPosition) {
+            map.setView(
+                [
+                    currentPosition.lat,
+                    currentPosition.lng
+                ],
+                17
+            );
+            return;
+        }
 
-            // 現在地がすでに取得できている
-            if (currentPosition) {
+        // GPSが使えない
+        if (!navigator.geolocation) {
+            alert(
+                "位置情報を利用できません。"
+            );
+            return;
+        }
+
+        // 現在地取得
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                const lat =
+                    position.coords.latitude;
+                const lng =
+                    position.coords.longitude;
+                currentPosition = {
+                    lat: lat,
+                    lng: lng
+                };
+                updateCurrentMarker(
+                    lat,
+                    lng,
+                    position.coords.accuracy
+                );
                 map.setView(
-                    [
-                        currentPosition.lat,
-                        currentPosition.lng
-                    ],
+                    [lat, lng],
                     17
                 );
-                return;
-            }
-
-            // GPSが使えない
-            if (!navigator.geolocation) {
+            },
+            function(error) {
+                console.error(error);
                 alert(
-                    "位置情報を利用できません。"
+                    "現在地を取得できませんでした。"
                 );
-                return;
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
             }
+        );
+    }
+);
 
-            // 現在地取得
-            navigator.geolocation.getCurrentPosition(
-                function(position) {
-                    const lat =
-                        position.coords.latitude;
-                    const lng =
-                        position.coords.longitude;
-                    currentPosition = {
-                        lat: lat,
-                        lng: lng
-                    };
-                    updateCurrentMarker(
-                        lat,
-                        lng,
-                        position.coords.accuracy
-                    );
-                    map.setView(
-                        [lat, lng],
-                        17
-                    );
-                },
-                function(error) {
-                    console.error(error);
-                    alert(
-                        "現在地を取得できませんでした。"
-                    );
-                },
-                {
-                    enableHighAccuracy: true,
-                    timeout: 10000,
-                    maximumAge: 0
-                }
-            );
+document
+.getElementById("compassButton")
+.addEventListener(
+    "click",
+    toggleCompass
+);
+function toggleCompass(){
+    inCompassMode = !inCompassMode;
+    if(!inCompassMode){
+        map.dragging.enable();
+        map.setBearing(0);
+        window.removeEventListener(
+            "deviceorientation",
+            handleOrientation,
+            true
+        );
+        return;
+    }
+    if(typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission == "function"
+    ){
+        DeviceOrientationEvent
+        .requestPermission()
+        .then(result => {
+            if(result === "granted"){
+                startCompass();
+            }
+        });
+    }
+}
+
+function startCompass(){
+    if("ondeviceorientationabsolute" in window){
+        window.addEventListener(
+            "deviceorientationabsolute",
+            handleOrientation,
+            true
+        );
+    }else{
+        window.addEventListener(
+            "deviceorientation",
+            handleOrientation,
+            true
+        );
+    }
+}
+
+let smoothHeading = 0;
+let firstHeading = true;
+
+function normalizeAngle(angle){
+    return(angle + 360) % 360;
+}
+
+function handleOrientation(event){
+    let heading = null;
+    if(event.webkitCompassHeading !== undefined){
+        heading = event.webkitCompassHeading;
+    }else if(event.alpha !== null){
+        heading = (360 - event.alpha) % 360;
+    }
+    if(heading === null){
+        return;
+    }
+    if(firstHeading){
+        smoothHeading = heading;
+        firstHeading = false;
+    }else{
+        let delta = heading - smoothHeading;
+        if(delta > 180){
+            delta -= 360;
         }
-    );
+        if(delta < -180){
+            delta += 360;
+        }
+        smoothHeading += delta * 0.15;
+        smoothHeading = normalizeAngle(smoothHeading);
+    }
+    const diff = Math.abs(heading - smoothHeading);
+    if(diff < 1){
+        return;
+    }
+    map.setBearing(-smoothHeading);
+    const arrow = document.getElementById("arrow");
+    if(arrow){
+        arrow.style.transform = `rotate(0deg)`;
+    }
+}
